@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1f2a37;
+  --color-calm: #0f766e;
+  --color-calm-soft: #ccebe7;
+  --color-paper: #f7f5f0;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-paper); color: var(--color-ink); }
+
+/* Very visible focus ring for keyboard / switch-access users */
+:focus-visible {
+  outline: 5px solid #f59e0b;
+  outline-offset: 4px;
+  border-radius: 1.25rem;
+}
+
+/* Dwell-click progress: fills over --dwell-ms while hovered */
+.dwell-fill {
+  position: absolute; left: 0; bottom: 0; height: 8px; width: 0;
+  background: #f59e0b; border-radius: 0 4px 4px 0; pointer-events: none;
+}
+.dwelling .dwell-fill { animation: dwell var(--dwell-ms, 1200ms) linear forwards; }
+@keyframes dwell { to { width: 100%; } }
+
+/* SVG zone dwell: pulse the outline */
+.zone-dwelling { animation: zonepulse var(--dwell-ms, 1200ms) linear forwards; }
+@keyframes zonepulse { from { stroke-width: 2; } to { stroke-width: 9; stroke: #f59e0b; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}
