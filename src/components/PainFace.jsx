@@ -1,66 +1,66 @@
-// Pictorial pain face, level 1 (calm) to 10 (worst possible).
-// Placeholder illustrations — UI/UX can swap in final artwork with the same API.
-
-export const LEVEL_WORDS = {
-  1: 'No pain',
-  2: 'Barely',
-  3: 'Mild',
-  4: 'Uncomfortable',
-  5: 'Moderate',
-  6: 'Distracting',
-  7: 'Strong',
-  8: 'Intense',
-  9: 'Severe',
-  10: 'Worst possible',
-};
+// Pictorial pain face, level 1 (calm) to 10 (worst possible). Clean line style on a tinted disc.
 
 export function levelColor(level) {
-  const t = (level - 1) / 9;
-  const hue = Math.round(160 - 160 * t); // teal -> red
-  return `hsl(${hue} 62% ${t > 0.6 ? 52 : 56}%)`;
+  // teal -> amber -> rose, perceptually steady lightness
+  const stops = [
+    [1, [13, 148, 136]],
+    [4, [101, 163, 13]],
+    [6, [217, 119, 6]],
+    [8, [234, 88, 12]],
+    [10, [225, 29, 72]],
+  ];
+  let a = stops[0];
+  let b = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (level >= stops[i][0] && level <= stops[i + 1][0]) {
+      a = stops[i];
+      b = stops[i + 1];
+      break;
+    }
+  }
+  const t = b[0] === a[0] ? 0 : (level - a[0]) / (b[0] - a[0]);
+  const c = a[1].map((v, i) => Math.round(v + (b[1][i] - v) * t));
+  return `rgb(${c.join(' ')})`;
 }
 
-export default function PainFace({ level, size = 72 }) {
+export default function PainFace({ level, size = 72, tinted = true }) {
   const t = (level - 1) / 9;
-  const mouthCtrl = 70 + 14 * (1 - 2 * t); // smile -> frown
-  const squeeze = level >= 7;
-  const brow = level >= 4;
+  const color = levelColor(level);
+  const mouthCtrl = 68 + 16 * (1 - 2 * t);
+  const line = { stroke: color, strokeWidth: 5, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="46" fill={levelColor(level)} stroke="#1f2a37" strokeOpacity="0.25" strokeWidth="3" />
+      <circle cx="50" cy="50" r="45" fill={tinted ? color : 'none'} fillOpacity="0.12" stroke={color} strokeWidth="4" />
       {/* eyes */}
-      {level === 1 ? (
-        <g stroke="#1f2a37" strokeWidth="4" fill="none" strokeLinecap="round">
-          <path d="M28 42 Q35 48 42 42" />
-          <path d="M58 42 Q65 48 72 42" />
+      {level <= 2 ? (
+        <g {...line}>
+          <path d="M29 43 Q35 48 41 43" />
+          <path d="M59 43 Q65 48 71 43" />
         </g>
-      ) : squeeze ? (
-        <g stroke="#1f2a37" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M28 36 L40 42 L28 48" />
-          <path d="M72 36 L60 42 L72 48" />
+      ) : level >= 7 ? (
+        <g {...line}>
+          <path d="M29 37 L40 43 L29 49" />
+          <path d="M71 37 L60 43 L71 49" />
         </g>
       ) : (
-        <g fill="#1f2a37">
-          <circle cx="35" cy="42" r="5" />
-          <circle cx="65" cy="42" r="5" />
+        <g fill={color}>
+          <circle cx="35" cy="43" r="4.5" />
+          <circle cx="65" cy="43" r="4.5" />
         </g>
       )}
-      {/* brows */}
-      {brow && (
-        <g stroke="#1f2a37" strokeWidth="4" strokeLinecap="round">
-          <line x1="26" y1={28 - 6 * t} x2="42" y2={28 + 4 * t} />
-          <line x1="74" y1={28 - 6 * t} x2="58" y2={28 + 4 * t} />
+      {/* brows (pain = inner ends raised) */}
+      {level >= 4 && (
+        <g {...line} strokeWidth="4">
+          <path d={`M27 ${31 + 3 * t} L41 ${29 - 5 * t}`} />
+          <path d={`M73 ${31 + 3 * t} L59 ${29 - 5 * t}`} />
         </g>
       )}
       {/* mouth */}
       {level >= 9 ? (
-        <ellipse cx="50" cy="72" rx="14" ry={level === 10 ? 11 : 8} fill="#1f2a37" />
+        <path d={`M34 ${level === 10 ? 74 : 72} Q50 ${level === 10 ? 58 : 62} 66 ${level === 10 ? 74 : 72} Z`} fill={color} stroke={color} strokeWidth="4" strokeLinejoin="round" />
       ) : (
-        <path d={`M32 70 Q50 ${mouthCtrl} 68 70`} stroke="#1f2a37" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+        <path d={`M33 68 Q50 ${mouthCtrl} 67 68`} {...line} />
       )}
-      {/* tears */}
-      {level >= 8 && <path d="M30 54 Q26 62 30 66 Q34 62 30 54 Z" fill="#3b82f6" />}
-      {level === 10 && <path d="M70 54 Q66 62 70 66 Q74 62 70 54 Z" fill="#3b82f6" />}
     </svg>
   );
 }

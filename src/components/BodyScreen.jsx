@@ -1,101 +1,91 @@
 import { useState } from 'react';
-import { FRONT_ZONES, BACK_ZONES, ZONE_LABELS, ZONE_ICONS } from '../logic/bodyZones.js';
-import { Tap, Caption, ConfirmButton, useDwell, DWELL_MS } from './ui.jsx';
+import { MousePointerClick } from 'lucide-react';
+import { FRONT_ZONES, BACK_ZONES, ZONE_LABELS } from '../logic/bodyZones.js';
+import { UI, ZONE_UR } from '../i18n/strings.js';
+import BodyFigure from './BodyFigure.jsx';
+import { Tap, Ur, Card, ConfirmButton } from './ui.jsx';
 
-function Zone({ zone, selected, hovered, onSelect, onHover }) {
-  const { dwelling, handlers } = useDwell(() => onSelect(zone.id));
-  const common = {
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': ZONE_LABELS[zone.id],
-    'aria-pressed': selected,
-    onClick: () => onSelect(zone.id),
-    onKeyDown: (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onSelect(zone.id);
-      }
-    },
-    onPointerEnter: (e) => {
-      onHover(zone.id);
-      handlers.onPointerEnter?.(e);
-    },
-    onPointerLeave: (e) => {
-      onHover(null);
-      handlers.onPointerLeave?.(e);
-    },
-    onFocus: () => onHover(zone.id),
-    onBlur: () => onHover(null),
-    className: `cursor-pointer transition-colors outline-none ${dwelling ? 'zone-dwelling' : ''}`,
-    style: { '--dwell-ms': `${DWELL_MS}ms` },
-    fill: selected ? '#e0634f' : hovered ? '#f6b6a6' : '#e9e2d6',
-    stroke: selected ? '#9f2f1f' : hovered ? '#c2410c' : '#b9ad9a',
-    strokeWidth: selected || hovered ? 4 : 2,
-  };
-  if (zone.shape === 'ellipse') {
-    return <ellipse cx={zone.cx} cy={zone.cy} rx={zone.rx} ry={zone.ry} {...common} />;
-  }
-  return <rect x={zone.x} y={zone.y} width={zone.w} height={zone.h} rx={zone.r} {...common} />;
+function ViewToggle({ view, onView }) {
+  const opt = (v, en, ur, phrase) => (
+    <Tap
+      onClick={() => onView(v)}
+      speak={phrase}
+      selected={view === v}
+      variant={view === v ? 'card' : 'ghost'}
+      className="flex-1 h-20 flex flex-col items-center justify-center"
+    >
+      <span className="font-semibold">{en}</span>
+      <Ur className="text-sm text-muted">{ur}</Ur>
+    </Tap>
+  );
+  return (
+    <div className="flex gap-2 p-1.5 rounded-3xl bg-slate-100 border border-line w-full">
+      {opt('front', 'Front', 'سامنے', UI.showFront)}
+      {opt('back', 'Back', 'پیچھے', UI.showBack)}
+    </div>
+  );
+}
+
+function SideMarker({ en, ur }) {
+  return (
+    <div className="flex flex-col items-center text-muted select-none" aria-hidden="true">
+      <span className="text-xs font-bold tracking-widest">{en}</span>
+      <Ur className="text-xs">{ur}</Ur>
+    </div>
+  );
 }
 
 export default function BodyScreen({ view, onView, onConfirm, initialZone }) {
   const [selected, setSelected] = useState(initialZone);
   const [hovered, setHovered] = useState(null);
   const zones = view === 'front' ? FRONT_ZONES : BACK_ZONES;
-  // Keep selection only if it exists in the current view.
   const validSelected = zones.some((z) => z.id === selected) ? selected : null;
   const shown = hovered || validSelected;
+  // Patient's right is on the viewer's left in the front view.
+  const leftMarker = view === 'front' ? ['RIGHT', 'دایاں'] : ['LEFT', 'بایاں'];
+  const rightMarker = view === 'front' ? ['LEFT', 'بایاں'] : ['RIGHT', 'دایاں'];
 
   return (
-    <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12 w-full">
-      <div className="relative">
-        <svg viewBox="0 0 200 440" className="h-[62vh] min-h-[420px] max-h-[720px] w-auto drop-shadow-sm" aria-label="Body diagram">
-          {/* Face hint on the front so the patient can tell front from back */}
-          {zones.map((z) => (
-            <Zone
-              key={z.id}
-              zone={z}
-              selected={validSelected === z.id}
-              hovered={hovered === z.id}
-              onSelect={setSelected}
-              onHover={setHovered}
-            />
-          ))}
-          {view === 'front' ? (
-            <g pointerEvents="none" fill="#7c6f5c">
-              <circle cx="88" cy="36" r="3.5" />
-              <circle cx="112" cy="36" r="3.5" />
-              <path d="M88 52 Q100 60 112 52" stroke="#7c6f5c" strokeWidth="3" fill="none" strokeLinecap="round" />
-            </g>
-          ) : (
-            <g pointerEvents="none" stroke="#b9ad9a" strokeWidth="3" fill="none" strokeLinecap="round">
-              <path d="M76 22 Q100 8 124 22" />
-              <path d="M100 98 L100 258" strokeDasharray="4 6" />
-            </g>
-          )}
-        </svg>
-      </div>
+    <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_340px] gap-4 w-full max-w-6xl fade-in">
+      <Card className="relative min-h-0 max-lg:h-[60vh] flex items-center justify-center gap-4 md:gap-10 px-4 py-4 bg-gradient-to-b from-white to-slate-50">
+        <span className="absolute top-5 left-6 text-xs font-bold tracking-[0.2em] text-muted uppercase">
+          {view === 'front' ? 'Anterior view' : 'Posterior view'}
+        </span>
+        <SideMarker en={leftMarker[0]} ur={leftMarker[1]} />
+        <BodyFigure
+          view={view}
+          selected={validSelected}
+          hovered={hovered}
+          onSelect={setSelected}
+          onHover={setHovered}
+          className="h-full max-h-[680px] w-auto"
+        />
+        <SideMarker en={rightMarker[0]} ur={rightMarker[1]} />
+      </Card>
 
-      <div className="flex flex-col items-center gap-5 w-full max-w-sm">
-        <Tap
-          onClick={() => onView(view === 'front' ? 'back' : 'front')}
-          label={view === 'front' ? 'Show back of body' : 'Show front of body'}
-          className="w-full h-28"
-        >
-          <span className="text-5xl leading-none" aria-hidden="true">🔄</span>
-          <Caption>{view === 'front' ? 'Front → Back' : 'Back → Front'}</Caption>
-        </Tap>
+      <div className="flex flex-col gap-4 min-h-0">
+        <ViewToggle view={view} onView={onView} />
 
-        <div className="w-full h-36 rounded-3xl bg-white/70 border-2 border-dashed border-ink/15 flex flex-col items-center justify-center gap-1" aria-live="polite">
+        <Card className="flex-1 min-h-0 px-6 py-4 flex flex-col justify-center" aria-live="polite">
+          <span className="text-xs font-bold tracking-[0.2em] text-muted uppercase mb-2">Selected area</span>
           {shown ? (
-            <>
-              <span className="text-6xl leading-none" aria-hidden="true">{ZONE_ICONS[shown]}</span>
-              <span className="text-lg font-semibold text-ink/80">{ZONE_LABELS[shown]}</span>
-            </>
+            <div className="fade-in" key={shown}>
+              <div className="flex items-center gap-3">
+                <span className={`h-3.5 w-3.5 rounded-full ${validSelected === shown ? 'bg-pain' : 'bg-rose-300'}`} />
+                <span className="text-3xl font-bold tracking-tight">{ZONE_LABELS[shown]}</span>
+              </div>
+              <Ur className="block text-3xl text-ink/80">{ZONE_UR[shown]}</Ur>
+            </div>
           ) : (
-            <span className="text-6xl leading-none opacity-60" aria-hidden="true">👆</span>
+            <div className="flex items-center gap-4 text-muted">
+              <MousePointerClick size={40} strokeWidth={1.5} aria-hidden="true" />
+              <div className="flex flex-col">
+                <span className="text-lg font-medium">{UI.chooseZone.en}</span>
+                <Ur className="text-xl">{UI.chooseZone.ur}</Ur>
+              </div>
+            </div>
           )}
-        </div>
+        </Card>
 
         <ConfirmButton disabled={!validSelected} onClick={() => onConfirm(validSelected)} />
       </div>

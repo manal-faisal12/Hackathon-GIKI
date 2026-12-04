@@ -1,7 +1,7 @@
-// Body zones for the front/back silhouette.
-// Coordinates live in a 200 x 440 SVG viewBox.
-// Front view is drawn facing the viewer, so the patient's RIGHT side is on the viewer's LEFT.
-// Back view is drawn from behind, so the patient's LEFT side is on the viewer's LEFT.
+// Body zones for the front/back silhouette (240 x 520 SVG viewBox).
+// Each zone is a rectangle CLIPPED to the body silhouette, so the figure reads as one smooth body.
+// Front view faces the viewer: the patient's RIGHT side is on the viewer's LEFT.
+// Back view is seen from behind: the patient's LEFT side is on the viewer's LEFT.
 
 export const ZONE_LABELS = {
   head: 'Head',
@@ -18,52 +18,44 @@ export const ZONE_LABELS = {
   rightLeg: 'Right leg',
 };
 
-export const ZONE_ICONS = {
-  head: '🧠',
-  neck: '🦒',
-  chest: '🫀',
-  abdomen: '🫃',
-  pelvis: '🩲',
-  upperBack: '🔙',
-  lowerBack: '🔙',
-  hips: '🪑',
-  leftArm: '💪',
-  rightArm: '💪',
-  leftLeg: '🦵',
-  rightLeg: '🦵',
-};
+// Silhouette pieces (union = body). Right-side limbs are mirrored with transform.
+const ARM = 'M70 106 C54 110 46 124 44 146 L36 226 L30 296 C28 308 28 320 34 327 C40 334 50 331 52 320 L56 298 L60 236 L66 158 Z';
+const LEG = 'M68 286 L119 286 L116 340 L112 420 L110 486 C110 498 104 506 92 506 C80 506 75 500 79 490 L82 420 L74 340 Z';
+const MIRROR = 'translate(240 0) scale(-1 1)';
 
-// Shapes are rounded rects or ellipses, kept large for head-tracking / dwell users.
-const torsoShared = [
-  { id: 'head', shape: 'ellipse', cx: 100, cy: 40, rx: 32, ry: 34 },
-  { id: 'neck', shape: 'rect', x: 76, y: 72, w: 48, h: 22, r: 8 },
+export const SILHOUETTE = [
+  { kind: 'ellipse', cx: 120, cy: 46, rx: 29, ry: 35 },
+  { kind: 'path', d: 'M105 72 L135 72 L139 106 L101 106 Z' },
+  {
+    kind: 'path',
+    d: 'M120 98 C96 98 78 100 68 108 C58 116 58 132 62 152 L70 226 C71 244 67 262 68 296 L172 296 C173 262 169 244 170 226 L178 152 C182 132 182 116 172 108 C162 100 144 98 120 98 Z',
+  },
+  { kind: 'path', d: ARM },
+  { kind: 'path', d: ARM, transform: MIRROR },
+  { kind: 'path', d: LEG },
+  { kind: 'path', d: LEG, transform: MIRROR },
 ];
 
-const limbs = (leftOnViewerLeft) => {
-  const viewerLeftArm = leftOnViewerLeft ? 'leftArm' : 'rightArm';
-  const viewerRightArm = leftOnViewerLeft ? 'rightArm' : 'leftArm';
-  const viewerLeftLeg = leftOnViewerLeft ? 'leftLeg' : 'rightLeg';
-  const viewerRightLeg = leftOnViewerLeft ? 'rightLeg' : 'leftLeg';
+// Zones: rectangles clipped to the silhouette, or (arms) the limb outline itself.
+// Order matters: later zones sit on top, so arms are drawn last and cover the torso edge.
+const core = (chest, abdomen, pelvis) => [
+  { id: 'head', x: 0, y: 0, w: 240, h: 78 },
+  { id: 'neck', x: 0, y: 78, w: 240, h: 26 },
+  { id: chest, x: 0, y: 104, w: 240, h: 80 },
+  { id: abdomen, x: 0, y: 184, w: 240, h: 60 },
+  { id: pelvis, x: 60, y: 244, w: 120, h: 56 },
+];
+const limbs = (viewerLeftIsPatientLeft) => {
+  const [aL, aR, lL, lR] = viewerLeftIsPatientLeft
+    ? ['leftArm', 'rightArm', 'leftLeg', 'rightLeg']
+    : ['rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
   return [
-    { id: viewerLeftArm, shape: 'rect', x: 18, y: 96, w: 38, h: 170, r: 18 },
-    { id: viewerRightArm, shape: 'rect', x: 144, y: 96, w: 38, h: 170, r: 18 },
-    { id: viewerLeftLeg, shape: 'rect', x: 60, y: 262, w: 38, h: 172, r: 16 },
-    { id: viewerRightLeg, shape: 'rect', x: 102, y: 262, w: 38, h: 172, r: 16 },
+    { id: lL, x: 60, y: 300, w: 60, h: 220 },
+    { id: lR, x: 120, y: 300, w: 60, h: 220 },
+    { id: aL, d: ARM },
+    { id: aR, d: ARM, transform: MIRROR },
   ];
 };
 
-export const FRONT_ZONES = [
-  ...torsoShared,
-  { id: 'chest', shape: 'rect', x: 58, y: 94, w: 84, h: 70, r: 16 },
-  { id: 'abdomen', shape: 'rect', x: 60, y: 164, w: 80, h: 56, r: 10 },
-  { id: 'pelvis', shape: 'rect', x: 60, y: 220, w: 80, h: 42, r: 14 },
-  ...limbs(false),
-];
-
-export const BACK_ZONES = [
-  ...torsoShared,
-  { id: 'upperBack', shape: 'rect', x: 58, y: 94, w: 84, h: 70, r: 16 },
-  { id: 'lowerBack', shape: 'rect', x: 60, y: 164, w: 80, h: 56, r: 10 },
-  { id: 'hips', shape: 'rect', x: 60, y: 220, w: 80, h: 42, r: 14 },
-  ...limbs(true),
-];
+export const FRONT_ZONES = [...core('chest', 'abdomen', 'pelvis'), ...limbs(false)];
+export const BACK_ZONES = [...core('upperBack', 'lowerBack', 'hips'), ...limbs(true)];
