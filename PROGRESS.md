@@ -199,6 +199,7 @@ User feedback: "UI is very child-like; add audio that speaks each button on hove
 ---
 
 ## Change log
+- **2026-12-05**: Deployed site: Eviacam also launches on the first click/key press (browsers allow app links from a click). Root cause of 'not opening when deployed': the one-time `npm run setup:eviacam` had not been run on the laptop (no `eviacam://` link registered).
 - **2026-12-05 (Phase 6)**: Head-tracking pacing: 550 ms delay before the next page, input locked until the question is spoken, fresh hover required, dwell 1.5 s.
 - **2026-12-05 (Phase 5)**: `npm run dev` auto-opens the browser and starts Eviacam (elevated; optional no-prompt scheduled task).
 - **2026-12-05 (Phase 4)**: Eviacam auto-launch via `eviacam://` link + setup script + manual Eviacam button. New Urdu/English clips generated. Tests 17/17, build passes.
