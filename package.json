@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "node launch.js",
     "test": "node --test tests/",
     "audio": "node scripts/export-phrases.mjs && python scripts/gen_audio.py"
   },
