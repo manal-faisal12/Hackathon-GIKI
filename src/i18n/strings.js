@@ -17,6 +17,7 @@ export const UI = {
   print: { en: 'Print summary', ur: 'خلاصہ پرنٹ کریں' },
   newPatient: { en: 'New patient', ur: 'نیا مریض' },
   repeat: { en: 'Repeat the question', ur: 'سوال دوبارہ سنیں' },
+  headTracking: { en: 'Start head tracking with Eviacam', ur: 'سر کی حرکت سے کنٹرول شروع کریں' },
   audioOn: { en: 'Audio is on', ur: 'آواز چل رہی ہے' },
   audioOff: { en: 'Audio is off', ur: 'آواز بند ہے' },
   langUr: { en: 'Speak in Urdu', ur: 'اردو میں بولیں' },

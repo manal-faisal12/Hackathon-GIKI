@@ -14,7 +14,8 @@ function SilhouetteShapes(props) {
 }
 
 function Zone({ zone, clip, selected, hovered, onSelect, onHover, interactive }) {
-  const { dwelling, handlers } = useHoverActions(() => onSelect?.(zone.id), zonePhrase(zone.id), !interactive);
+  const { dwelling, guard, handlers } = useHoverActions(() => onSelect?.(zone.id), zonePhrase(zone.id), !interactive);
+  const select = guard(() => onSelect(zone.id));
   const fill = selected ? '#e11d48' : hovered ? '#fda4af' : '#cbd5e1';
   // Limbs with their own outline are drawn as paths; everything else is a rect clipped to the body.
   const Shape = zone.d ? 'path' : 'rect';
@@ -36,11 +37,11 @@ function Zone({ zone, clip, selected, hovered, onSelect, onHover, interactive })
       aria-pressed={selected}
       className={`cursor-pointer transition-[fill] duration-150 outline-none ${selected ? 'zone-selected' : ''} ${dwelling ? 'zone-dwelling' : ''}`}
       style={{ '--dwell-ms': `${DWELL_MS}ms` }}
-      onClick={() => onSelect(zone.id)}
+      onClick={select}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect(zone.id);
+          select();
         }
       }}
       onPointerEnter={(e) => {

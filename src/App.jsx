@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import {
   ArrowLeft, RotateCcw, Volume2, VolumeX, MousePointerClick, MapPin, Gauge, Sparkles, MessageCircleQuestion,
-  ClipboardCheck, Check, Play, Hand, Stethoscope, Languages, Accessibility,
+  ClipboardCheck, Check, Play, Hand, Stethoscope, Languages, Accessibility, ScanFace,
 } from 'lucide-react';
 import { reducer, initialState } from './logic/session.js';
 import { initFromUrl } from './logic/demo.js';
@@ -11,6 +11,13 @@ import { ZONE_LABELS } from './logic/bodyZones.js';
 import { UI, STEP_Q, TRIAGE_TEXT, qualityById } from './i18n/strings.js';
 import { nodePhrase } from './audio/phrases.js';
 import { configure, speak, stop } from './audio/speech.js';
+import { launchEviacam, autoLaunchEviacamOnce } from './eviacam.js';
+import { isLocked, lockInput, unlockInput, useInputLocked } from './gate.js';
+
+// Pacing for head-tracking users (see src/gate.js)
+const ADVANCE_DELAY_MS = 550; // keep the chosen button highlighted briefly before the page changes
+const MIN_LOCK_MS = 1200; // each new page ignores input at least this long, and until its question is spoken
+const NAV_ACTIONS = new Set(['START', 'CONFIRM_ZONE', 'CONFIRM_SEVERITY', 'SELECT_QUALITY', 'ANSWER', 'RECHECK', 'BACK', 'RESET']);
 import { SettingsContext, Tap, Ur } from './components/ui.jsx';
 import BodyScreen from './components/BodyScreen.jsx';
 import BodyFigure from './components/BodyFigure.jsx';
@@ -66,6 +73,7 @@ function SettingsPanel({ settings, setSettings, dark = true, compact = false }) 
   return (
     <div className={compact ? 'flex gap-2' : 'grid grid-cols-2 gap-2'}>
       <Tap
+        alwaysOn
         variant={v}
         selected={settings.audio}
         onClick={() => set({ audio: !settings.audio })}
@@ -76,6 +84,7 @@ function SettingsPanel({ settings, setSettings, dark = true, compact = false }) 
         {!compact && <span className={`text-xs font-semibold ${sub}`}>Audio {settings.audio ? 'on' : 'off'}</span>}
       </Tap>
       <Tap
+        alwaysOn
         variant={v}
         selected={settings.dwell}
         onClick={() => set({ dwell: !settings.dwell })}
@@ -85,11 +94,11 @@ function SettingsPanel({ settings, setSettings, dark = true, compact = false }) 
         <MousePointerClick size={24} aria-hidden="true" />
         {!compact && <span className={`text-xs font-semibold ${sub}`}>Dwell {settings.dwell ? 'on' : 'off'}</span>}
       </Tap>
-      <Tap variant={v} selected={settings.lang === 'ur'} onClick={() => set({ lang: 'ur' })} speak={UI.langUr}
+      <Tap alwaysOn variant={v} selected={settings.lang === 'ur'} onClick={() => set({ lang: 'ur' })} speak={UI.langUr}
         role="radio" aria-checked={settings.lang === 'ur'} className={btn}>
         <Ur className="text-xl">اردو</Ur>
       </Tap>
-      <Tap variant={v} selected={settings.lang === 'en'} onClick={() => set({ lang: 'en' })} speak={UI.langEn}
+      <Tap alwaysOn variant={v} selected={settings.lang === 'en'} onClick={() => set({ lang: 'en' })} speak={UI.langEn}
         role="radio" aria-checked={settings.lang === 'en'} className={`${btn} font-bold`}>
         EN
       </Tap>
@@ -150,6 +159,7 @@ function Sidebar({ state, settings, setSettings }) {
 
 function TopBar({ state, dispatch, phrase, settings, setSettings }) {
   const stepIndex = STEPS.findIndex((s) => s.id === state.step);
+  const locked = useInputLocked();
   return (
     <header className="no-print shrink-0 bg-canvas/85 backdrop-blur border-b border-line px-4 md:px-6 py-2 flex items-center gap-3">
       <Tap onClick={() => dispatch({ type: 'BACK' })} disabled={!state.history.length} speak={UI.back} variant="card"
@@ -166,6 +176,12 @@ function TopBar({ state, dispatch, phrase, settings, setSettings }) {
       <div className="flex-1 min-w-0 px-2">
         <div className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-dark">
           Step {stepIndex + 1} of {STEPS.length} · {STEPS[stepIndex]?.en}
+          {locked && (
+            <span className="ml-3 inline-flex items-center gap-2 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 normal-case tracking-normal" role="status">
+              <span className="eq flex items-end h-3.5" aria-hidden="true"><span /><span /><span /></span>
+              Listen · <Ur className="leading-none">سنیں</Ur>
+            </span>
+          )}
         </div>
         {phrase && (
           <h1 className="flex flex-wrap items-baseline gap-x-4">
@@ -175,7 +191,8 @@ function TopBar({ state, dispatch, phrase, settings, setSettings }) {
         )}
       </div>
 
-      <Tap onClick={() => speak(phrase)} speak={UI.repeat} disabled={!settings.audio} variant="primary"
+      <HeadTrackingButton />
+      <Tap alwaysOn onClick={() => speak(phrase)} speak={UI.repeat} disabled={!settings.audio} variant="primary"
         className="w-20 md:w-24 flex flex-col items-center justify-center gap-1">
         <span className="eq flex items-end h-4" aria-hidden="true"><span /><span /><span /></span>
         <span className="text-xs font-semibold">Repeat</span>
@@ -184,6 +201,17 @@ function TopBar({ state, dispatch, phrase, settings, setSettings }) {
         <SettingsPanel settings={settings} setSettings={setSettings} dark={false} compact />
       </div>
     </header>
+  );
+}
+
+/** Manual backup for the automatic Eviacam launch (see src/eviacam.js and scripts/setup-eviacam.ps1). */
+function HeadTrackingButton({ dark = false }) {
+  return (
+    <Tap alwaysOn onClick={launchEviacam} speak={UI.headTracking} variant={dark ? 'dark' : 'card'}
+      className="w-20 md:w-24 h-20 flex flex-col items-center justify-center gap-1">
+      <ScanFace size={26} aria-hidden="true" />
+      <span className={`text-xs font-semibold ${dark ? 'text-white/70' : 'text-muted'}`}>Eviacam</span>
+    </Tap>
   );
 }
 
@@ -206,7 +234,10 @@ function Welcome({ onStart, settings, setSettings }) {
             <Logo className="h-11 w-11" />
             <span className="text-xl font-extrabold tracking-tight">PainBridge</span>
           </div>
-          <SettingsPanel settings={settings} setSettings={setSettings} compact />
+          <div className="flex gap-2">
+            <HeadTrackingButton dark />
+            <SettingsPanel settings={settings} setSettings={setSettings} compact />
+          </div>
         </header>
 
         <main className="flex-1 min-h-0 grid lg:grid-cols-[1.1fr_1fr] gap-8 items-center py-2">
@@ -267,9 +298,22 @@ function Welcome({ onStart, settings, setSettings }) {
 }
 
 export default function App() {
-  const [state, dispatch] = useReducer(reducer, initialState, initFromUrl);
+  const [state, rawDispatch] = useReducer(reducer, initialState, initFromUrl);
+
+  // Navigation is paced: lock input, show the choice briefly, then change page.
+  const dispatch = useCallback((action) => {
+    if (!NAV_ACTIONS.has(action.type)) return rawDispatch(action);
+    if (isLocked()) return; // a second click/dwell while already moving on
+    lockInput();
+    setTimeout(() => rawDispatch(action), ADVANCE_DELAY_MS);
+  }, []);
   const [settings, setSettings] = useState(loadSettings);
   const { step } = state;
+
+  // Start Eviacam head tracking as soon as the page opens.
+  useEffect(() => {
+    autoLaunchEviacamOnce();
+  }, []);
 
   useEffect(() => {
     configure({ enabled: settings.audio, lang: settings.lang });
@@ -278,11 +322,23 @@ export default function App() {
 
   const phrase = useMemo(() => pagePhrase(state), [state]);
 
-  // Speak the page's question whenever a new page (or new follow-up question) opens.
+  // Each new page (or follow-up question): speak its question and keep input locked until it has been
+  // spoken (min MIN_LOCK_MS), so a resting head-tracking cursor can't trigger the next button.
+  const pageKey = `${step}|${state.nodeId}|${state.recheck}|${state.timeline.length}`;
   useEffect(() => {
-    if (phrase) speak(phrase);
-    else stop();
-  }, [step, state.nodeId, state.recheck, state.timeline.length, settings.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!phrase) {
+      stop();
+      unlockInput();
+      return undefined;
+    }
+    let alive = true;
+    lockInput();
+    const minWait = new Promise((r) => setTimeout(r, MIN_LOCK_MS));
+    Promise.all([minWait, speak(phrase)]).then(() => alive && unlockInput());
+    return () => {
+      alive = false;
+    };
+  }, [pageKey, settings.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <SettingsContext.Provider value={settings}>
@@ -308,6 +364,7 @@ export default function App() {
               {step === 'quality' && <QualityScreen onSelect={(quality) => dispatch({ type: 'SELECT_QUALITY', quality })} />}
               {step === 'questions' && (
                 <QuestionScreen
+                  key={state.nodeId}
                   zone={state.zone}
                   nodeId={state.nodeId}
                   answeredCount={state.answers.length}

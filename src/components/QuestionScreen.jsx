@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Check, X, CircleHelp } from 'lucide-react';
 import { getNode } from '../logic/decisionTree.js';
 import { optionPhrase } from '../audio/phrases.js';
@@ -38,6 +39,11 @@ const ANSWERS = [
 
 export default function QuestionScreen({ zone, nodeId, answeredCount, onAnswer }) {
   const node = getNode(zone, nodeId);
+  const [chosen, setChosen] = useState(null);
+  const choose = (id) => {
+    setChosen(id);
+    onAnswer(id);
+  };
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-5xl my-auto fade-in" key={nodeId}>
@@ -55,7 +61,7 @@ export default function QuestionScreen({ zone, nodeId, answeredCount, onAnswer }
       {node.type === 'choice' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4" role="group" aria-labelledby="question-prompt">
           {node.options.map((o) => (
-            <Tap key={o.id} onClick={() => onAnswer(o.id)} speak={optionPhrase(o)} label={o.label}
+            <Tap key={o.id} onClick={() => choose(o.id)} selected={chosen === o.id} speak={optionPhrase(o)} label={o.label}
               className="h-40 flex flex-col items-center justify-center gap-0">
               <QuadrantIcon region={o.visual} />
               <span className="font-semibold">{o.label}</span>
@@ -66,7 +72,7 @@ export default function QuestionScreen({ zone, nodeId, answeredCount, onAnswer }
       ) : (
         <div className="grid grid-cols-3 gap-5" role="group" aria-labelledby="question-prompt">
           {ANSWERS.map(({ id, phrase, Icon: I, cls, border }) => (
-            <Tap key={id} onClick={() => onAnswer(id)} speak={phrase} label={phrase.en}
+            <Tap key={id} onClick={() => choose(id)} selected={chosen === id} speak={phrase} label={phrase.en}
               className={`h-40 flex flex-col items-center justify-center gap-1 group ${border}`}>
               <span className={`grid place-items-center h-16 w-16 rounded-full ring-4 ${cls} transition-transform group-hover:scale-105`}>
                 <I size={36} strokeWidth={2.5} aria-hidden="true" />

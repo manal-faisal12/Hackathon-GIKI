@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { QUALITIES } from '../i18n/strings.js';
 import { qualityPhrase } from '../audio/phrases.js';
 import Icon from './Icon.jsx';
@@ -11,12 +12,17 @@ export const TONES = {
 };
 
 export default function QualityScreen({ onSelect }) {
+  const [chosen, setChosen] = useState(null);
   return (
     <div className="grid md:grid-cols-2 gap-4 w-full max-w-5xl my-auto fade-in">
       {QUALITIES.map((q) => (
         <Tap
           key={q.id}
-          onClick={() => onSelect(q.id)}
+          onClick={() => {
+            setChosen(q.id);
+            onSelect(q.id);
+          }}
+          selected={chosen === q.id}
           speak={qualityPhrase(q)}
           label={q.en}
           className="h-36 flex items-center gap-5 px-6 text-left group"
